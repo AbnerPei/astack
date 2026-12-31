@@ -46,29 +46,54 @@ def inspect(folder):
     return desc
 
 
-def scan(query='', host=None):
+def entry_state(link, folder):
+    if not link.exists():
+        return '断链' if link.is_symlink() else '入口缺失'
+    return '已安装' if link.samefile(folder) else '入口冲突'
+
+
+def scan(query='', host=None, install=False, names=(), dry_run=False):
+    missing = set(names)
+    planned = []
+    if install:
+        host = host.expanduser().resolve()
+        if host.is_relative_to(ROOT) or (host.exists() and not host.is_dir()):
+            raise ValueError('请选择仓库外的宿主技能目录')
     errors = 0
     found = 0
     for folder in sorted(SKILLS.iterdir()):
         if not folder.is_dir() and not folder.is_symlink():
             continue
+        if names and folder.name not in names:
+            continue
+        missing.discard(folder.name)
         try:
             desc = inspect(folder)
             if query.casefold() not in (folder.name + ' ' + desc).casefold():
                 continue
             found += 1
-            print(folder.name, desc)
-            if host:
-                link = host / folder.name
-                if link.is_symlink() and not link.exists():
-                    raise ValueError('断链')
-                if not link.exists():
-                    raise ValueError('入口缺失')
-                if not link.samefile(folder):
-                    raise ValueError('入口冲突')
+            if not host:
+                print(folder.name, desc)
+                continue
+            link = host / folder.name
+            state = entry_state(link, folder)
+            if install and state == '入口缺失':
+                planned.append((link, folder))
+                print(folder.name, '计划新增', link)
+            elif state == '已安装':
+                print(folder.name, state)
+            else:
+                raise ValueError(f'{state} {link}')
         except (OSError, ValueError) as exc:
             print(folder.name, exc, file=sys.stderr)
             errors += 1
+    if missing:
+        raise ValueError('未知技能 ' + ', '.join(sorted(missing)))
+    if planned and not errors and not dry_run:
+        host.mkdir(parents=True, exist_ok=True)
+        for link, folder in planned:
+            link.symlink_to(folder, target_is_directory=True)
+            print(folder.name, '已新增', link)
     if not found:
         print('没有匹配的有效技能', file=sys.stderr)
     return int(errors > 0 or not found)
@@ -82,7 +107,13 @@ def main():
     new.add_argument('name')
     new.add_argument('description')
     modes.add_parser('doctor').add_argument('--host', type=Path)
+    install = modes.add_parser('install', help='检查选定技能并补齐缺失入口')
+    install.add_argument('names', nargs='*', help='技能全名，省略时安装全部')
+    install.add_argument('--host', type=Path, required=True)
+    install.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
+    if args.command == 'install':
+        return scan(host=args.host, install=True, names=args.names, dry_run=args.dry_run)
     if args.command == 'create':
         create(args.name, args.description)
         return 0

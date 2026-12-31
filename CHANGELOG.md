@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [v0.0.2](docs/releases/v0.0.2.md)
+
+- 新增 install，支持预览、按名称安装和全库补齐，预检冲突时不写入。
+- doctor 逐项显示安装状态。项目首页采用专属标志并补充安装排障说明。
+
 ## [v0.0.1](docs/releases/v0.0.1.md)
 
 ### 新增

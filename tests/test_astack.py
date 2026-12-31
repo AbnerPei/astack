@@ -12,7 +12,7 @@ class Skills(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        self.root = Path(temp.name) / 'repo'
         shutil.copytree(ROOT / 'scripts', self.root / 'scripts')
         shutil.copytree(ROOT / 'skills', self.root / 'skills')
 
@@ -38,8 +38,48 @@ class Skills(unittest.TestCase):
         self.assertEqual(before, file.read_bytes())
         self.cli('doctor')
 
+    def test_install(self):
+        host = self.root.parent / 'host'
+        cmd = ('install', '--host', host)
+        self.cli(*cmd, '--dry-run')
+        self.assertFalse(host.exists())
+        self.cli(*cmd, 'unknown', ok=False)
+        self.cli(*cmd, 'astack-help')
+        link = host / 'astack-help'
+        inode = link.lstat().st_ino
+        self.assertEqual(list(host.iterdir()), [link])
+        self.cli(*cmd)
+        self.cli(*cmd)
+        self.assertEqual(inode, link.lstat().st_ino)
+        self.cli('doctor', '--host', host)
+
+    def test_install_conflicts(self):
+        host = self.root.parent / 'host'
+        host.mkdir()
+        link = host / 'astack-maintain'
+        link.symlink_to(host / 'gone')
+        cmd = ('install', '--host', host)
+        self.assertIn('断链', self.cli(*cmd, ok=False))
+        self.assertEqual(list(host.iterdir()), [link])
+        link.unlink()
+        link.write_text('keep')
+        self.assertIn('冲突', self.cli(*cmd, ok=False))
+        self.assertEqual(link.read_text(), 'keep')
+        self.assertEqual(list(host.iterdir()), [link])
+        self.cli('install', '--host', self.root / 'skills/sub', ok=False)
+
+    def test_extra_skill(self):
+        self.cli('create', 'notes', '整理笔记')
+        f = self.root / 'skills/notes/SKILL.md'
+        host = self.root.parent / 'host'
+        self.cli('install', '--host', host, ok=False)
+        self.assertFalse(host.exists())
+        f.write_text(f.read_text().split('TODO')[0] + '整理笔记')
+        self.cli('install', '--host', host)
+        self.assertTrue((host / 'notes').samefile(f.parent))
+
     def test_host(self):
-        host = self.root / 'host'
+        host = self.root.parent / 'host'
         host.mkdir()
         self.assertIn('缺失', self.cli('doctor', '--host', host, ok=False))
         for skill in (self.root / 'skills').iterdir():

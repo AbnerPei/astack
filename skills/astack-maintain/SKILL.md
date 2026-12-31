@@ -9,7 +9,7 @@ description: "检查 astack 原件与宿主安装入口，诊断缺失、断链�
 
 ## 检查入口
 
-运行 `python3 scripts/astack.py doctor`，再针对用户指定的安装目录追加 `--host "$HOME/.codex/skills"` 等参数。逐项报告缺失、断链、目标冲突。仅在要求修复时补缺失链接。已有文件或错误指向先列出，不覆盖。修复后重复检查。分别记录文件检查、宿主技能清单和实际调用，缺少证据时标为待确认。
+运行 `python3 scripts/astack.py doctor`，再针对用户指定的安装目录追加 `--host "$HOME/.codex/skills"` 等参数。逐项报告缺失、断链、目标冲突。用户要求安装或补齐时，先运行 `python3 scripts/astack.py install --host "$HOME/.codex/skills" --dry-run`。按实际宿主替换路径，局部操作追加指定技能全名。预检通过后按授权去掉 --dry-run 执行。已有文件或错误指向先列出，不覆盖。修复后重复检查。分别记录文件检查、宿主技能清单和实际调用，缺少证据时标为待确认。
 
 ## 准备发布
 
